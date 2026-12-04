@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.0-http.1 (rwaltr fork)
+
+- Add `--http-port`: serve a subset of the whisper-asr-webservice API next to
+  Wyoming, from the same loaded model. `POST /asr` returns SRT with timestamps
+  and `POST /detect-language` returns the spoken language. Built for Bazarr's
+  Whisper provider. Faster-whisper backend only.
+
 ## 3.9.0
 
 - The languages reported to Home Assistant now follow the backend that will

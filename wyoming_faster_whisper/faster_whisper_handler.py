@@ -2,9 +2,10 @@
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Iterable, Optional, Tuple, Union
 
 import faster_whisper
+import numpy as np
 
 from .const import Transcriber
 from .device import ctranslate2_device
@@ -76,3 +77,49 @@ class FasterWhisperTranscriber(Transcriber):
         segments, _info = self.model.transcribe(str(wav_path), **kwargs)
         text = " ".join(segment.text for segment in segments)
         return text
+
+    def transcribe_segments(
+        self,
+        audio: np.ndarray,
+        language: Optional[str],
+        task: Optional[str] = None,
+        beam_size: int = 5,
+        initial_prompt: Optional[str] = None,
+        vad_filter: bool = True,
+    ) -> Tuple[Iterable[Any], Any]:
+        """Transcribe 16 kHz mono float32 audio, keeping segment timestamps.
+
+        Used by the HTTP API, which needs the timing that transcribe() throws
+        away. Returns faster-whisper's lazy segment generator and its info, so
+        the work happens as the caller iterates.
+        """
+        return self.model.transcribe(
+            audio,
+            beam_size=beam_size,
+            language=whisper_language(language),
+            task=task or self.task or "transcribe",
+            initial_prompt=initial_prompt,
+            vad_filter=vad_filter,
+            vad_parameters=self.vad_parameters,
+        )
+
+    def detect_language(
+        self, audio: np.ndarray, vad_filter: bool = True
+    ) -> Tuple[Optional[str], float]:
+        """Detect the spoken language, or (None, 0.0) when there is no speech.
+
+        With vad_filter the detector listens to the first stretch of actual
+        speech instead of the first 30 seconds, which in a film is often a logo
+        and a score.
+        """
+        try:
+            language, probability, _all = self.model.detect_language(
+                audio=audio,
+                vad_filter=vad_filter,
+                vad_parameters=self.vad_parameters,
+            )
+        except ValueError:
+            # collect_chunks() concatenates nothing when the VAD finds no speech.
+            return None, 0.0
+
+        return language, float(probability)

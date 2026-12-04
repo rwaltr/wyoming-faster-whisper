@@ -206,6 +206,28 @@ Accuracy is unchanged: on LibriSpeech test-other (n=200) the two produce
 byte-identical transcripts with no prompt (5.35% WER for both), and 5.33% vs
 5.43% with a 50-name prompt.
 
+## HTTP API for subtitle tools (fork)
+
+This fork adds `--http-port` (`WYO_WHISPER_HTTP_PORT`). It serves two routes in
+the same process as Wyoming, using the same loaded model:
+
+- `POST /asr?task=transcribe|translate&language=en&output=srt|txt&encode=false`
+- `POST /detect-language?encode=false`
+
+Both take a multipart upload in the `audio_file` field. With `encode=false` the
+body is raw 16 kHz mono s16le, which is what Bazarr sends. With `encode=true`
+(the default) it is any file ffmpeg-free `av` can decode.
+
+Point Bazarr's Whisper provider at `http://<host>:<http-port>`.
+
+Limits:
+
+- One HTTP job runs at a time. A second waits.
+- Home Assistant's Wyoming requests do not wait for a film, but they share the
+  CPU with it.
+- Language detection listens to the first 10 minutes only.
+- The faster-whisper backend only. Other backends answer 501.
+
 ## Docker Image
 
 ``` sh

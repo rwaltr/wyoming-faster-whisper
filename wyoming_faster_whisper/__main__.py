@@ -49,6 +49,16 @@ def get_parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument("--uri", required=True, help="unix:// or tcp://")
+    parser.add_argument(
+        "--http-port",
+        type=int,
+        help="Also serve the subtitle HTTP API (POST /asr, /detect-language) on this port",
+    )
+    parser.add_argument(
+        "--http-host",
+        default="0.0.0.0",
+        help="Address for the HTTP API (default: 0.0.0.0)",
+    )
     #
     parser.add_argument(
         "--zeroconf",
@@ -317,6 +327,14 @@ async def main() -> None:
     await loader.load_transcriber()
 
     names = await _load_names(args)
+
+    if args.http_port:
+        # Imported here: aiohttp is an optional extra, needed only for this.
+        from .http_api import (  # pylint: disable=import-outside-toplevel
+            start_http_server,
+        )
+
+        await start_http_server(loader, args.http_host, args.http_port)
 
     server = AsyncServer.from_uri(args.uri)
 
